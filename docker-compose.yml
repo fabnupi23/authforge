@@ -1,0 +1,32 @@
+# Local stack: PostgreSQL + AuthForge API.
+# Secrets are read from the shell or from `.env` (see .env.example); none are hard-coded.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: authforge
+      POSTGRES_USER: authforge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U authforge -d authforge"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      AUTHFORGE_DATABASE_URL: postgresql+asyncpg://authforge:${POSTGRES_PASSWORD}@db:5432/authforge
+      AUTHFORGE_JWT_SECRET: ${AUTHFORGE_JWT_SECRET:?Set AUTHFORGE_JWT_SECRET in .env}
+      AUTHFORGE_ENVIRONMENT: ${AUTHFORGE_ENVIRONMENT:-production}
+      AUTHFORGE_LOG_LEVEL: ${AUTHFORGE_LOG_LEVEL:-INFO}
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:
